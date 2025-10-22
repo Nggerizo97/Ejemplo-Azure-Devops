@@ -1,0 +1,32 @@
+steps:
+  - task: DownloadBuildArtifacts@0
+    displayName: 'Descargar artefactos'
+    inputs:
+      buildType: 'current'
+      downloadType: 'single'
+      artifactName: 'drop'
+      downloadPath: '$(System.ArtifactsDirectory)'
+
+  - task: Docker@2
+    displayName: 'Push Docker Image'
+    inputs:
+      command: 'push'
+      tags: |
+        $(Build.BuildNumber)
+        latest
+
+  - task: Kubernetes@1
+    displayName: 'Deploy a Kubernetes'
+    inputs:
+      connectionType: 'Kubernetes Service Connection'
+      kubernetesServiceEndpoint: 'k8s-dev'
+      namespace: 'desarrollo'
+      command: 'apply'
+      useConfigurationFile: true
+      configuration: 'k8s/deployment.yaml'
+
+  - script: |
+      echo "Deployment completado!"
+      echo "Build: $(Build.BuildNumber)"
+      echo "Branch: $(Build.SourceBranchName)"
+    displayName: 'Información del deployment'

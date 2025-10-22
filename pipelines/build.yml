@@ -1,0 +1,58 @@
+steps:
+  - task: NodeTool@0
+    displayName: 'Configurar Node.js $(nodejs-version)'
+    inputs:
+      versionSpec: '$(nodejs-version)'
+
+  - task: Npm@1
+    displayName: 'npm install'
+    inputs:
+      command: 'install'
+      workingDir: '$(System.DefaultWorkingDirectory)'
+
+  - task: Npm@1
+    displayName: 'npm build'
+    inputs:
+      command: 'custom'
+      workingDir: '$(System.DefaultWorkingDirectory)'
+      customCommand: 'run build'
+
+  - task: Npm@1
+    displayName: 'npm test'
+    inputs:
+      command: 'custom'
+      workingDir: '$(System.DefaultWorkingDirectory)'
+      customCommand: 'run test:cov'
+    continueOnError: true
+
+  - task: PublishTestResults@2
+    displayName: 'Publicar resultados de tests'
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: '**/junit.xml'
+      searchFolder: '$(System.DefaultWorkingDirectory)'
+      mergeTestResults: true
+      failTaskOnFailedTests: false
+
+  - task: PublishCodeCoverageResults@1
+    displayName: 'Publicar cobertura de código'
+    condition: succeededOrFailed()
+    inputs:
+      codeCoverageTool: 'Cobertura'
+      summaryFileLocation: '$(System.DefaultWorkingDirectory)/coverage/cobertura-coverage.xml'
+
+  - task: Docker@2
+    displayName: 'Build Docker Image'
+    inputs:
+      command: 'build'
+      Dockerfile: 'Dockerfile'
+      tags: |
+        $(Build.BuildNumber)
+        latest
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publicar artefactos'
+    inputs:
+      PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+      ArtifactName: 'drop'

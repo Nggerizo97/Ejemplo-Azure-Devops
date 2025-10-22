@@ -1,0 +1,49 @@
+name: $(Build.SourceBranchName).$(date:yyyyMMdd)$(rev:.r)
+
+variables:
+  component-name: 'ejemplo-azure-devops'
+  nodejs-version: '14.x'
+
+trigger:
+  branches:
+    include:
+      - trunk
+      - main
+      - feature/*
+
+pr:
+  branches:
+    include:
+      - trunk
+      - main
+
+resources:
+  - repo: self
+    clean: true
+
+stages:
+  - stage: Build
+    displayName: 'Build y Test'
+    jobs:
+      - job: BuildJob
+        displayName: 'Compilar y probar aplicación'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - template: pipelines/build.yml
+
+  - stage: Deploy
+    displayName: 'Deploy a Desarrollo'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/trunk'))
+    jobs:
+      - deployment: DeployDev
+        displayName: 'Deploy a DEV'
+        environment: 'desarrollo'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: pipelines/deploy.yml
